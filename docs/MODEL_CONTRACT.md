@@ -6,7 +6,7 @@
 
 | Тип | Смысл |
 |---|---|
-| `Company` | Синтетическая компания (`id`, `name`) |
+| `Company` | Компания (`id`, `name`) |
 | `Vacancy` | Карточка вакансии, включая владельца и `VacancyStatus` |
 | `Candidate` | Карточка кандидата |
 | `Application` | Связь вакансии и кандидата с текущим `ApplicationStatus` |
