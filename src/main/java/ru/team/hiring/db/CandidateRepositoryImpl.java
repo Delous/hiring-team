@@ -15,5 +15,5 @@ final class CandidateRepositoryImpl implements CandidateRepository {
     @Override
     public List<Candidate> findAll() { return db.query("SELECT * FROM candidate ORDER BY id",CANDIDATE); }
     @Override
-    public Candidate save(Candidate c) { db.execute("INSERT INTO candidate VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,specialization=excluded.specialization,experience_years=excluded.experience_years,salary_expectation=excluded.salary_expectation",c.id(),c.name(),c.specialization(),c.experienceYears(),c.salaryExpectation()); return c; }
+    public Candidate save(Candidate c) { return db.query("INSERT INTO candidate VALUES(COALESCE(?,gen_random_uuid()::text),?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,specialization=excluded.specialization,experience_years=excluded.experience_years,salary_expectation=excluded.salary_expectation RETURNING *",CANDIDATE,c.id(),c.name(),c.specialization(),c.experienceYears(),c.salaryExpectation()).get(0); }
 }

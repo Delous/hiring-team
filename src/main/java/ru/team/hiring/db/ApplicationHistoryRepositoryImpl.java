@@ -13,5 +13,5 @@ final class ApplicationHistoryRepositoryImpl implements ApplicationHistoryReposi
     @Override
     public List<ApplicationHistoryEntry> findByApplicationId(String id) { return db.query("SELECT * FROM application_history WHERE application_id=? ORDER BY changed_at,id",HISTORY,id); }
     @Override
-    public ApplicationHistoryEntry save(ApplicationHistoryEntry h) { db.execute("INSERT INTO application_history VALUES(?,?,?,?,?,?,?)",h.id(),h.applicationId(),h.fromStatus(),h.toStatus(),h.actorRole(),h.changedAt(),h.reason()); return h; }
+    public ApplicationHistoryEntry save(ApplicationHistoryEntry h) { return db.query("INSERT INTO application_history VALUES(COALESCE(?,gen_random_uuid()::text),?,?,?,?,?,?) RETURNING *",HISTORY,h.id(),h.applicationId(),h.fromStatus(),h.toStatus(),h.actorRole(),h.changedAt(),h.reason()).get(0); }
 }

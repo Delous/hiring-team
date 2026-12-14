@@ -17,5 +17,5 @@ final class VacancyRepositoryImpl implements VacancyRepository {
     @Override
     public List<Vacancy> findByCompanyId(String id) { return db.query("SELECT * FROM vacancy WHERE company_id=? ORDER BY id",VACANCY,id); }
     @Override
-    public Vacancy save(Vacancy v) { db.execute("INSERT INTO vacancy VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET company_id=excluded.company_id,title=excluded.title,specialization=excluded.specialization,min_experience_years=excluded.min_experience_years,salary_budget_max=excluded.salary_budget_max,status=excluded.status",v.id(),v.companyId(),v.title(),v.specialization(),v.minExperienceYears(),v.salaryBudgetMax(),v.status()); return v; }
+    public Vacancy save(Vacancy v) { return db.query("INSERT INTO vacancy VALUES(COALESCE(?,gen_random_uuid()::text),?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET company_id=excluded.company_id,title=excluded.title,specialization=excluded.specialization,min_experience_years=excluded.min_experience_years,salary_budget_max=excluded.salary_budget_max,status=excluded.status RETURNING *",VACANCY,v.id(),v.companyId(),v.title(),v.specialization(),v.minExperienceYears(),v.salaryBudgetMax(),v.status()).get(0); }
 }

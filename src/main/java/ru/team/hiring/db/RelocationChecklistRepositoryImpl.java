@@ -17,5 +17,5 @@ final class RelocationChecklistRepositoryImpl implements RelocationChecklistRepo
     @Override
     public boolean existsByApplicationId(String id) { return !db.query("SELECT 1 FROM relocation_item WHERE application_id=? LIMIT 1",r -> r.getInt(1),id).isEmpty(); }
     @Override
-    public RelocationChecklistItem save(RelocationChecklistItem i) { db.execute("INSERT INTO relocation_item VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET application_id=excluded.application_id,item_name=excluded.item_name,completed=excluded.completed",i.id(),i.applicationId(),i.itemName(),i.completed()); return i; }
+    public RelocationChecklistItem save(RelocationChecklistItem i) { return db.query("INSERT INTO relocation_item VALUES(COALESCE(?,gen_random_uuid()::text),?,?,?) ON CONFLICT(id) DO UPDATE SET application_id=excluded.application_id,item_name=excluded.item_name,completed=excluded.completed RETURNING *",ITEM,i.id(),i.applicationId(),i.itemName(),i.completed()).get(0); }
 }

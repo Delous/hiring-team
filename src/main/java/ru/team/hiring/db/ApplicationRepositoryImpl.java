@@ -21,5 +21,5 @@ final class ApplicationRepositoryImpl implements ApplicationRepository {
     @Override
     public List<Application> findAll() { return db.query("SELECT * FROM application ORDER BY id",APPLICATION); }
     @Override
-    public Application save(Application a) { db.execute("INSERT INTO application VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET vacancy_id=excluded.vacancy_id,candidate_id=excluded.candidate_id,status=excluded.status",a.id(),a.vacancyId(),a.candidateId(),a.status()); return a; }
+    public Application save(Application a) { return db.query("INSERT INTO application VALUES(COALESCE(?,gen_random_uuid()::text),?,?,?) ON CONFLICT(id) DO UPDATE SET vacancy_id=excluded.vacancy_id,candidate_id=excluded.candidate_id,status=excluded.status RETURNING *",APPLICATION,a.id(),a.vacancyId(),a.candidateId(),a.status()).get(0); }
 }
