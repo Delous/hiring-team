@@ -6,30 +6,32 @@ import ru.team.hiring.contracts.port.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 public class HiringServiceImpl implements HiringService {
-
-    private final CandidateRepository candidateRepository;
-    private final VacancyRepository vacancyRepository;
-    private final ApplicationRepository applicationRepository;
     private final ApplicationHistoryRepository applicationHistoryRepository;
+    private final ApplicationRepository applicationRepository;
+    private final CandidateRepository candidateRepository;
+    private final CompanyRepository companyRepository;
+    private final RelocationChecklistRepository relocationChecklistRepository;
     private final TransactionRunner transactionRunner;
+    private final VacancyRepository vacancyRepository;
 
-    public HiringServiceImpl(CandidateRepository candidateRepository,
-                             VacancyRepository vacancyRepository,
+    public HiringServiceImpl(ApplicationHistoryRepository applicationHistoryRepository,
                              ApplicationRepository applicationRepository,
-                             ApplicationHistoryRepository applicationHistoryRepository,
-                             TransactionRunner transactionRunner) {
-        this.candidateRepository = candidateRepository;
-        this.vacancyRepository = vacancyRepository;
-        this.applicationRepository = applicationRepository;
-        this.applicationHistoryRepository = applicationHistoryRepository;
-        this.transactionRunner = transactionRunner;
+                             CandidateRepository candidateRepository,
+                             CompanyRepository companyRepository,
+                             RelocationChecklistRepository relocationChecklistRepository,
+                             TransactionRunner transactionRunner,
+                             VacancyRepository vacancyRepository) {
 
+        this.applicationHistoryRepository = applicationHistoryRepository;
+        this.applicationRepository = applicationRepository;
+        this.candidateRepository = candidateRepository;
+        this.companyRepository = companyRepository;
+        this.relocationChecklistRepository = relocationChecklistRepository;
+        this.transactionRunner = transactionRunner;
+        this.vacancyRepository = vacancyRepository;
     }
 
     @Override
@@ -271,7 +273,7 @@ public class HiringServiceImpl implements HiringService {
 
         getVacancy(actor, vacancyId);
 
-        List<Application> applicationList=
+        List<Application> applicationList =
                 applicationRepository.findByVacancyId(vacancyId);
 
         List<ApplicationView> result = new ArrayList<>();
@@ -347,37 +349,289 @@ public class HiringServiceImpl implements HiringService {
 
     @Override
     public Application confirmOffer(Actor actor, String applicationId) {
-        return null;
+
+        if (actor.role() != Role.COMPANY) {
+            throw new IllegalArgumentException("Only company can confirm offer");
+        }
+
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found"));
+
+        Vacancy vacancy = getVacancy(actor, application.vacancyId());
+
+        if (vacancy.status() != VacancyStatus.OPEN) {
+            throw new IllegalArgumentException("Vacancy is closed");
+        }
+
+        if (application.status() != ApplicationStatus.ACCEPTED) {
+            throw new IllegalArgumentException("Application is not accepted");
+        }
+
+        if (relocationChecklistRepository.existsByApplicationId(applicationId)) {
+            throw new IllegalArgumentException("Checklist already exists");
+        }
+
+        return transactionRunner.inTransaction(() -> {
+            Application updatedApplication = new Application(
+                    application.id(),
+                    application.vacancyId(),
+                    application.candidateId(),
+                    ApplicationStatus.OFFER_CONFIRMED
+            );
+
+            Application savedApplication = applicationRepository.save(updatedApplication);
+
+            applicationHistoryRepository.save(new ApplicationHistoryEntry(
+                    null,
+                    savedApplication.id(),
+                    application.status(),
+                    ApplicationStatus.OFFER_CONFIRMED,
+                    Role.COMPANY,
+                    Instant.now(),
+                    null
+            ));
+            List<String> itemNames = List.of(
+                    "Разрешение на работу",
+                    "Виза",
+                    "Жильё",
+                    "Первичное обустройство"
+            );
+
+            for (String itemName : itemNames) {
+                relocationChecklistRepository.save(new RelocationChecklistItem(
+                        null,
+                        savedApplication.id(),
+                        itemName,
+                        false
+                ));
+            }
+
+            return savedApplication;
+        });
+
     }
 
     @Override
     public List<RelocationChecklistItem> getChecklist(Actor actor, String applicationId) {
-        return List.of();
+        if (actor.role() != Role.RECRUITER) {
+            throw new IllegalArgumentException("Only recruiter can view checklist");
+        }
+
+        Optional<Application> applicationOptional =
+                applicationRepository.findById(applicationId);
+
+        if (applicationOptional.isEmpty()) {
+            throw new IllegalArgumentException("Application not found");
+        }
+
+        return relocationChecklistRepository.findByApplicationId(applicationId);
     }
 
     @Override
     public RelocationChecklistItem updateChecklistItem(Actor actor, String applicationId, String itemId, MarkChecklistItemCommand command) {
-        return null;
+        if (actor.role() != Role.RECRUITER) {
+            throw new IllegalArgumentException("Only recruiter can update checklist");
+        }
+
+        Optional<Application> applicationOptional =
+                applicationRepository.findById(applicationId);
+
+        if (applicationOptional.isEmpty()) {
+            throw new IllegalArgumentException("Application not found");
+        }
+
+        RelocationChecklistItem item = relocationChecklistRepository.findById(itemId)
+                .orElseThrow(() -> new IllegalArgumentException("Checklist item not found"));
+
+        if (!item.applicationId().equals(applicationId)) {
+            throw new IllegalArgumentException(
+                    "Checklist item does not belong to this application"
+            );
+        }
+
+        RelocationChecklistItem updatedItem = new RelocationChecklistItem(
+                item.id(),
+                item.applicationId(),
+                item.itemName(),
+                command.completed()
+        );
+
+        return relocationChecklistRepository.save(updatedItem);
     }
 
     @Override
     public Application markStarted(Actor actor, String applicationId) {
-        return null;
+        if (actor.role() != Role.RECRUITER) {
+            throw new IllegalArgumentException("Only recruiter can mark candidate as started");
+        }
+
+        Optional<Application> applicationOptional =
+                applicationRepository.findById(applicationId);
+
+        if (applicationOptional.isEmpty()) {
+            throw new IllegalArgumentException("Application not found");
+        }
+
+        Application application = applicationOptional.get();
+
+        Optional<Vacancy> vacancyOptional =
+                vacancyRepository.findById(application.vacancyId());
+
+        if (vacancyOptional.isEmpty()) {
+            throw new IllegalArgumentException("Vacancy not found");
+        }
+
+        Vacancy vacancy = vacancyOptional.get();
+
+        if (vacancy.status() != VacancyStatus.OPEN) {
+            throw new IllegalArgumentException("Cannot change application after vacancy is closed");
+        }
+
+        if (application.status() != ApplicationStatus.OFFER_CONFIRMED) {
+            throw new IllegalArgumentException(
+                    "Application must have OFFER_CONFIRMED status"
+            );
+        }
+
+        return transactionRunner.inTransaction(() -> {
+            Application updatedApplication = new Application(
+                    application.id(),
+                    application.vacancyId(),
+                    application.candidateId(),
+                    ApplicationStatus.STARTED
+            );
+
+            Application savedApplication =
+                    applicationRepository.save(updatedApplication);
+
+            ApplicationHistoryEntry historyEntry = new ApplicationHistoryEntry(
+                    null,
+                    savedApplication.id(),
+                    application.status(),
+                    ApplicationStatus.STARTED,
+                    Role.RECRUITER,
+                    Instant.now(),
+                    null
+            );
+
+            applicationHistoryRepository.save(historyEntry);
+
+            return savedApplication;
+        });
     }
 
     @Override
     public Vacancy closeVacancy(Actor actor, String vacancyId) {
-        return null;
+        if (actor.role() != Role.RECRUITER) {
+            throw new IllegalArgumentException("Only recruiter can close vacancy");
+        }
+
+        Optional<Vacancy> vacancyOptional =
+                vacancyRepository.findById(vacancyId);
+
+        if (vacancyOptional.isEmpty()) {
+            throw new IllegalArgumentException("Vacancy not found");
+        }
+
+        Vacancy vacancy = vacancyOptional.get();
+
+        if (vacancy.status() != VacancyStatus.OPEN) {
+            throw new IllegalArgumentException("Vacancy is already closed");
+        }
+
+        List<Application> applications =
+                applicationRepository.findByVacancyId(vacancyId);
+
+        boolean hasStartedCandidate = applications.stream()
+                .anyMatch(application ->
+                        application.status() == ApplicationStatus.STARTED
+                );
+
+        if (!hasStartedCandidate) {
+            throw new IllegalArgumentException(
+                    "Cannot close vacancy: no candidate has started working"
+            );
+        }
+
+        Vacancy closedVacancy = new Vacancy(
+                vacancy.id(),
+                vacancy.companyId(),
+                vacancy.title(),
+                vacancy.specialization(),
+                vacancy.minExperienceYears(),
+                vacancy.salaryBudgetMax(),
+                VacancyStatus.CLOSED
+        );
+
+        return vacancyRepository.save(closedVacancy);
     }
 
     @Override
     public List<ApplicationHistoryEntry> getApplicationHistory(Actor actor, String applicationId) {
-        return List.of();
+        Optional<Application> applicationOptional =
+                applicationRepository.findById(applicationId);
+
+        if (applicationOptional.isEmpty()) {
+            throw new IllegalArgumentException("Application not found");
+        }
+
+        Application application = applicationOptional.get();
+
+        if (actor.role() == Role.COMPANY) {
+            Optional<Vacancy> vacancyOptional =
+                    vacancyRepository.findById(application.vacancyId());
+
+            if (vacancyOptional.isEmpty()) {
+                throw new IllegalArgumentException("Vacancy not found");
+            }
+
+            Vacancy vacancy = vacancyOptional.get();
+
+            if (!vacancy.companyId().equals(actor.companyId())) {
+                throw new IllegalArgumentException(
+                        "You cannot access history of another company's application"
+                );
+            }
+        }
+
+        return applicationHistoryRepository.findByApplicationId(applicationId);
     }
 
     @Override
     public AnalyticsSummary getAnalytics(Actor actor) {
-        return null;
+        List<Vacancy> vacancies;
+
+        if (actor.role() == Role.RECRUITER) {
+            vacancies = vacancyRepository.findAll();
+        } else {
+            vacancies = vacancyRepository.findByCompanyId(actor.companyId());
+        }
+
+        Map<VacancyStatus, Long> vacancyStats =
+                new EnumMap<>(VacancyStatus.class);
+
+        for (VacancyStatus status : VacancyStatus.values()) {
+            vacancyStats.put(status, 0L);
+        }
+
+        Map<ApplicationStatus, Long> applicationStats =
+                new EnumMap<>(ApplicationStatus.class);
+
+        for (ApplicationStatus status : ApplicationStatus.values()) {
+            applicationStats.put(status, 0L);
+        }
+
+        for (Vacancy vacancy : vacancies) {
+            vacancyStats.merge(vacancy.status(), 1L, Long::sum);
+
+            List<Application> applications =
+                    applicationRepository.findByVacancyId(vacancy.id());
+
+            for (Application application : applications) {
+                applicationStats.merge(application.status(), 1L, Long::sum);
+            }
+        }
+        return new AnalyticsSummary(vacancyStats, applicationStats);
     }
 
     @Override
@@ -387,6 +641,26 @@ public class HiringServiceImpl implements HiringService {
 
     @Override
     public List<VacancyApplicationCount> getApplicationCountsByVacancy(Actor actor) {
-        return List.of();
+        List<Vacancy> vacancies;
+
+        if (actor.role() == Role.RECRUITER) {
+            vacancies = vacancyRepository.findAll();
+        } else {
+            vacancies = vacancyRepository.findByCompanyId(actor.companyId());
+        }
+
+        List<VacancyApplicationCount> result = new ArrayList<>();
+
+        for (Vacancy vacancy : vacancies) {
+            List<Application> applications =
+                    applicationRepository.findByVacancyId(vacancy.id());
+
+            result.add(new VacancyApplicationCount(
+                    vacancy.id(),
+                    applications.size()
+            ));
+        }
+
+        return result;
     }
 }
