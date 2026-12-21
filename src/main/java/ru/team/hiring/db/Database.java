@@ -16,8 +16,10 @@ public final class Database implements AutoCloseable, TransactionRunner {
     private boolean rollbackOnly;
 
     public Database(String jdbcUrl, String user, String password) {
+        Connection opened = null;
         try {
-            connection = DriverManager.getConnection(jdbcUrl, user, password);
+            opened = DriverManager.getConnection(jdbcUrl, user, password);
+            connection = opened;
             try (Statement s = connection.createStatement()) {
                 try (InputStream input = Database.class.getResourceAsStream("/schema.sql")) {
                     if (input == null) throw new IOException("schema.sql missing");
@@ -25,7 +27,12 @@ public final class Database implements AutoCloseable, TransactionRunner {
                         if (!sql.isBlank()) s.execute(sql);
                 }
             }
-        } catch (SQLException | IOException e) { throw new DatabaseException("Cannot initialize database", e); }
+        } catch (SQLException | IOException e) {
+            if (opened != null) {
+                try { opened.close(); } catch (SQLException close) { e.addSuppressed(close); }
+            }
+            throw new DatabaseException("Cannot initialize database", e);
+        }
     }
 
     @FunctionalInterface interface Mapper<T> { T map(ResultSet r) throws SQLException; }

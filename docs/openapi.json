@@ -1,0 +1,1686 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Bridge360 Hiring API",
+    "version": "1.0.0",
+    "description": "Локальный прототип сопровождения найма. Роли имитируются заголовками, пароли и JWT не используются. Пошаговый сценарий: docs/DEMO.md. Тела и ответы JSON в UTF-8, время UTC. Запросы без requestBody должны отправляться с пустым телом."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "API через тот же адрес, что и Swagger UI"
+    },
+    {
+      "url": "http://127.0.0.1:8080/api",
+      "description": "Прямой адрес для импортированного OpenAPI-клиента; в Swagger UI используйте /api"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Вакансии"
+    },
+    {
+      "name": "Кандидаты"
+    },
+    {
+      "name": "Подбор"
+    },
+    {
+      "name": "Кандидатуры"
+    },
+    {
+      "name": "Релокация"
+    },
+    {
+      "name": "Аналитика"
+    }
+  ],
+  "paths": {
+    "/vacancies": {
+      "get": {
+        "operationId": "listVacancies",
+        "tags": [
+          "Вакансии"
+        ],
+        "summary": "Доступные вакансии",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Vacancy"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createVacancy",
+        "tags": [
+          "Вакансии"
+        ],
+        "summary": "Создать вакансию",
+        "description": "Сохраните id как VACANCY_ID для ручного сценария. Новая вакансия получает статус open. Только компания — владелец вакансии.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CompanyRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vacancy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVacancy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{id}": {
+      "get": {
+        "operationId": "getVacancy",
+        "tags": [
+          "Вакансии"
+        ],
+        "summary": "Карточка вакансии",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "V1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vacancy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/vacancies/{id}/matches": {
+      "get": {
+        "operationId": "getMatches",
+        "tags": [
+          "Подбор"
+        ],
+        "summary": "Подбор кандидатов",
+        "description": "Три независимых критерия по 0/1. Порядок: score по убыванию, затем candidate.id по возрастанию. Учебные V1: K1=3, K2=2, K3=0; V2: K1=1, K3=1, K2=0. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "V1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateMatch"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/vacancies/{id}/applications": {
+      "get": {
+        "operationId": "listApplicationsForVacancy",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "Кандидатуры вакансии",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "V1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/vacancies/{id}/applications/export": {
+      "get": {
+        "operationId": "exportApplicationsCsv",
+        "tags": [
+          "Аналитика"
+        ],
+        "summary": "Экспорт кандидатур в CSV",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "V1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV со всеми кандидатурами выбранной вакансии",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "attachment; filename=\"applications.csv\""
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "applicationId,vacancyId,candidateId,status\r\n\"APPLICATION_ID\",\"V1\",\"K1\",started\r\n"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/vacancies/{id}/close": {
+      "post": {
+        "operationId": "closeVacancy",
+        "tags": [
+          "Вакансии"
+        ],
+        "summary": "Закрыть вакансию",
+        "description": "Требуется open и хотя бы одна кандидатура started. После закрытия переходы кандидатур и новые предложения запрещены, чек-лист остаётся доступен. Тело запроса пустое. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "V1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vacancy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/candidates": {
+      "post": {
+        "operationId": "createCandidate",
+        "tags": [
+          "Кандидаты"
+        ],
+        "summary": "Создать кандидата",
+        "description": " Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCandidate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}": {
+      "get": {
+        "operationId": "getCandidate",
+        "tags": [
+          "Кандидаты"
+        ],
+        "summary": "Карточка кандидата",
+        "description": "Компания видит кандидата только после предложения на одну из её вакансий. Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "K1"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/applications": {
+      "post": {
+        "operationId": "proposeCandidate",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "Предложить кандидата",
+        "description": "Вакансия открыта, кандидат существует. Пара vacancyId/candidateId уникальна. Сохраните id как APPLICATION_ID. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeCandidate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{id}/decision": {
+      "post": {
+        "operationId": "decideApplication",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "Принять или отклонить",
+        "description": "Только из proposed. При отказе обязательна непустая reason, сохраняемая в истории. Только компания — владелец вакансии.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CompanyRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideApplication"
+              },
+              "examples": {
+                "accept": {
+                  "summary": "Принять",
+                  "value": {
+                    "decision": "accept"
+                  }
+                },
+                "reject": {
+                  "summary": "Отказать с причиной",
+                  "value": {
+                    "decision": "reject",
+                    "reason": "Недостаточный опыт"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{id}/confirm-offer": {
+      "post": {
+        "operationId": "confirmOffer",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "Подтвердить офер",
+        "description": "Только accepted → offer_confirmed. Атомарно создаются четыре пункта релокации. Повторный запрос возвращает 409 без изменений. Тело пустое. Только компания — владелец вакансии.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CompanyRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/applications/{id}/start": {
+      "post": {
+        "operationId": "markStarted",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "Отметить выход на работу",
+        "description": "Только offer_confirmed → started. Не требует завершённого чек-листа. Время события сохраняется в истории. Тело пустое. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/applications/{id}/history": {
+      "get": {
+        "operationId": "getApplicationHistory",
+        "tags": [
+          "Кандидатуры"
+        ],
+        "summary": "История переходов",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationHistoryEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/applications/{id}/checklist": {
+      "get": {
+        "operationId": "getChecklist",
+        "tags": [
+          "Релокация"
+        ],
+        "summary": "Чек-лист релокации",
+        "description": "До подтверждения офера возвращается пустой массив. Сохраните id пункта как ITEM_ID. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RelocationChecklistItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/applications/{id}/checklist/{itemId}": {
+      "put": {
+        "operationId": "updateChecklistItem",
+        "tags": [
+          "Релокация"
+        ],
+        "summary": "Отметить пункт релокации",
+        "description": "Доступно после выхода и закрытия вакансии. Повторная установка completed не создаёт дубликаты. Только рекрутер.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RecruiterRole"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "APPLICATION_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "example": "ITEM_ID"
+            },
+            "description": "Подставьте фактический ID из ответа создания или списка."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelocationChecklistItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkChecklistItem"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics": {
+      "get": {
+        "operationId": "getAnalytics",
+        "tags": [
+          "Аналитика"
+        ],
+        "summary": "Сводка текущих статусов",
+        "description": "Рекрутер получает все данные, компания — только собственные. Все статусы присутствуют, включая нулевые значения. Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/analytics/vacancies": {
+      "get": {
+        "operationId": "getApplicationCountsByVacancy",
+        "tags": [
+          "Аналитика"
+        ],
+        "summary": "Количество кандидатур по вакансиям",
+        "description": " Доступно рекрутеру и компании в пределах её вакансий.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Role"
+          },
+          {
+            "$ref": "#/components/parameters/CompanyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VacancyApplicationCount"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Role": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "description": "Тестовая роль. Для company также нужен X-Company-Id.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "recruiter",
+            "company"
+          ],
+          "default": "recruiter"
+        }
+      },
+      "RecruiterRole": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "recruiter"
+          ],
+          "default": "recruiter"
+        }
+      },
+      "CompanyRole": {
+        "name": "X-Role",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "company"
+          ],
+          "default": "company"
+        }
+      },
+      "CompanyId": {
+        "name": "X-Company-Id",
+        "in": "header",
+        "required": false,
+        "description": "Обязателен при X-Role=company. Существующие учебные компании: C1 и C2. Для recruiter игнорируется.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "default": "C1"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Некорректные поля, JSON или заголовки",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Запрещённая роль или объект другой компании",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Компания или запрошенный объект не найдены",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Недопустимый статус или повторное действие",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Внутренняя ошибка сервера",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "VacancyStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
+      "ApplicationStatus": {
+        "type": "string",
+        "enum": [
+          "proposed",
+          "accepted",
+          "rejected",
+          "offer_confirmed",
+          "started"
+        ]
+      },
+      "Vacancy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "companyId",
+          "title",
+          "specialization",
+          "minExperienceYears",
+          "salaryBudgetMax",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "V1"
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "C1"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Java-разработчик"
+          },
+          "specialization": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Java"
+          },
+          "minExperienceYears": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 3
+          },
+          "salaryBudgetMax": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 200000
+          },
+          "status": {
+            "$ref": "#/components/schemas/VacancyStatus"
+          }
+        }
+      },
+      "Candidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "specialization",
+          "experienceYears",
+          "salaryExpectation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "K1"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Иван"
+          },
+          "specialization": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Java"
+          },
+          "experienceYears": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 4
+          },
+          "salaryExpectation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 180000
+          }
+        }
+      },
+      "Application": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "vacancyId",
+          "candidateId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "APPLICATION_ID"
+          },
+          "vacancyId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "V1"
+          },
+          "candidateId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "K1"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          }
+        }
+      },
+      "CriterionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion",
+          "passed",
+          "explanation"
+        ],
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "enum": [
+              "specialization",
+              "experience",
+              "salary"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Candidate experience: 4 years, required experience: 3 years"
+          }
+        }
+      },
+      "CandidateMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "candidate",
+          "score",
+          "criteria"
+        ],
+        "properties": {
+          "candidate": {
+            "$ref": "#/components/schemas/Candidate"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CriterionResult"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      },
+      "ApplicationView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application",
+          "candidate"
+        ],
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/Application"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/Candidate"
+          }
+        }
+      },
+      "ApplicationHistoryEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "applicationId",
+          "fromStatus",
+          "toStatus",
+          "actorRole",
+          "changedAt",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "HISTORY_ID"
+          },
+          "applicationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "APPLICATION_ID"
+          },
+          "fromStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null,
+              "proposed",
+              "accepted",
+              "rejected",
+              "offer_confirmed",
+              "started"
+            ]
+          },
+          "toStatus": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "actorRole": {
+            "type": "string",
+            "enum": [
+              "recruiter",
+              "company"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-21T12:00:00Z"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RelocationChecklistItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "applicationId",
+          "itemName",
+          "completed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "example": "ITEM_ID"
+          },
+          "applicationId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "APPLICATION_ID"
+          },
+          "itemName": {
+            "type": "string",
+            "enum": [
+              "разрешение на работу",
+              "виза",
+              "жильё",
+              "первичное обустройство"
+            ]
+          },
+          "completed": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "AnalyticsSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vacancies",
+          "applications"
+        ],
+        "properties": {
+          "vacancies": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "open",
+              "closed"
+            ],
+            "properties": {
+              "open": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "closed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "applications": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposed",
+              "accepted",
+              "rejected",
+              "offer_confirmed",
+              "started"
+            ],
+            "properties": {
+              "proposed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "accepted": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "rejected": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "offer_confirmed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "started": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "VacancyApplicationCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vacancyId",
+          "applicationCount"
+        ],
+        "properties": {
+          "vacancyId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "V1"
+          },
+          "applicationCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateVacancy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "specialization",
+          "minExperienceYears",
+          "salaryBudgetMax"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Демо Java"
+          },
+          "specialization": {
+            "type": "string",
+            "minLength": 1,
+            "example": " Java "
+          },
+          "minExperienceYears": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 3
+          },
+          "salaryBudgetMax": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 200000
+          }
+        }
+      },
+      "CreateCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "specialization",
+          "experienceYears",
+          "salaryExpectation"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Демо-кандидат"
+          },
+          "specialization": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Java"
+          },
+          "experienceYears": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 4
+          },
+          "salaryExpectation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 180000
+          }
+        }
+      },
+      "ProposeCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vacancyId",
+          "candidateId"
+        ],
+        "properties": {
+          "vacancyId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "VACANCY_ID"
+          },
+          "candidateId": {
+            "type": "string",
+            "minLength": 1,
+            "example": "K1"
+          }
+        }
+      },
+      "DecideApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Обязательная непустая причина при decision=reject."
+          }
+        }
+      },
+      "MarkChecklistItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "completed"
+        ],
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Описание причины ошибки"
+          }
+        }
+      }
+    }
+  }
+}
